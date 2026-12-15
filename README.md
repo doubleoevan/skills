@@ -1,7 +1,7 @@
 # skills
 
 Personal agent skills. Readability-first rules for TypeScript, JavaScript,
-JSX, and docs that apply to every project.
+Rust, JSX, and docs that apply to every project.
 
 ## Install
 

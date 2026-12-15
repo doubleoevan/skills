@@ -1,9 +1,10 @@
 ---
 name: code-style
 description: >
-  TypeScript and JavaScript readability rules. Use when writing,
-  editing, reviewing, or refactoring ANY TypeScript, JavaScript, or JSX code:
-  every new function, every fix, every generated file, even one-line changes.
+  TypeScript, JavaScript and Rust readability rules. Use when writing,
+  editing, reviewing, or refactoring ANY TypeScript, JavaScript, JSX, or Rust
+  code: every new function, every fix, every generated file, even one-line
+  changes.
   Covers mandatory comment groups, comment voice, top-down file order,
   when to split long files and functions, naming, canonical file and folder
   names, import paths, early returns,
@@ -16,8 +17,10 @@ description: >
 This codebase is read by one human. Optimize every line for the reader.
 
 Mechanical rules (curly braces, formatting, import order, complexity limits) live
-in `biome.json` and CI, not here. This file holds only the judgment rules a
-linter cannot check.
+in `biome.json` and CI, not here. For Rust they live in `rustfmt.toml`, the
+crate's lints and CI. This file holds only the judgment rules a linter cannot
+check. Every rule applies to Rust too, and rule 20 maps the ones whose form
+differs.
 
 ### 1. Comment every logical group — the prime rule
 
@@ -548,3 +551,64 @@ Priority, highest first:
     // right — the canonical layout, one casing
     src/lib/topic-source.ts
     src/podcast/podcast-search.ts
+
+### 20. Rust
+
+Rules 1 through 19 hold for Rust. Comment groups, comment voice, top-down
+order, file and function size, early returns, named intermediates, full words,
+whole domain nouns, plain words and DRY read exactly the same in a `.rs` file.
+This rule maps the ones whose form changes.
+
+**Comments.** `//` names the action of a group, imperative and lowercase, as in
+rule 1. `///` documents every item, public or private: one line, third person,
+capitalized, with a period, as in rule 11. `//!` at the top of a file says what
+the module holds, in the same voice.
+
+    //! Resolves Go module imports for the source reader.
+
+    /// Resolves one import path to the file that declares it.
+    fn resolve_go_import(import_path: &str, go_module: &GoModule) -> Option<PathBuf> {
+        // look the path up under the module's own prefix first
+        let local_path = go_module.to_local_path(import_path)?;
+        ...
+    }
+
+**Names.** snake_case for values, functions and files, UpperCamelCase for types,
+SCREAMING_SNAKE_CASE for constants, all with full words. Booleans keep the
+prefix from rule 9: `is_active`, `has_error`. Closure parameters get names
+too: `|topic_source|`, never `|x|`. The loop index `i` stays canonical.
+
+**Types instead of unions and brands.** A rule 12 discriminated union is an
+enum whose variants hold their own data, never a struct of `Option` fields. A
+rule 13 branded type is a newtype, built at the validation boundary.
+
+    // wrong — each field only means something for one kind of source
+    struct TopicSource { kind: SourceKind, feed_url: Option<Url>, channel_id: Option<ChannelId> }
+
+    // right — each variant holds what it owns
+    enum TopicSource { Rss { feed_url: Url }, Youtube { channel_id: ChannelId } }
+
+    /// Identifies one topic, kept apart from every other string.
+    struct TopicId(String);
+
+**Options structs.** Rule 16 holds: three or more parameters, two of one type,
+or any boolean become one struct named after the function with an `Options`
+suffix, destructured in the signature.
+
+**Errors.** Return `Result` and pass failures up with `?`. A library module
+defines its own error enum with `thiserror`. `anyhow` is only for the binary's
+`main`. No `unwrap` or `expect` outside tests: say what failed instead.
+
+**Explicit branches.** Rule 6 holds, and an `if` never shares a line with its
+body. Write `let ... else` for an early return when a pattern must match.
+
+    // reject a request with no paths
+    let Some(first_path) = read_request.paths.first() else {
+        return Err(ReadError::EmptyRequest);
+    };
+
+**Files and modules.** Rule 19 holds with Cargo's layout: `src/main.rs` or
+`src/lib.rs`, one snake_case file per concern, `topic_source.rs` beside a
+`topic_source/` folder instead of `mod.rs`, unit tests in a `#[cfg(test)] mod
+tests` block at the bottom of the file, and integration tests in `tests/`.
+Imports start from `crate::`, never a chain of `super::super::`.
